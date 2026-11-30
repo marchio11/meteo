@@ -187,6 +187,18 @@ Pagina separata `camera.html` (indirizzo: https://meteo-marchionni.pages.dev/cam
 
 ---
 
+## Skill Alexa "meteo di casa" (Echo Show in cucina)
+
+Skill **privata** (fase di sviluppo, attiva solo sull'account di casa), creata il 30/11/2026. File nel repository: `alexa-skill/index.js` (codice) e `alexa-skill/interaction-model.json` (modello vocale).
+
+- **"Alexa, apri meteo di casa"**: sugli Echo con schermo apre a schermo intero `camera?stanza=salotto&night=0&alexa=1` (Fuori · Shiba · **Salotto**, senza modalità notte) con la *Alexa Web API for Games* (direttiva `Alexa.Presentation.HTML.Start`, `timeoutInSeconds: 1800`; il dispositivo può chiudere prima). Sugli Echo senza schermo legge le temperature.
+- **"Alexa, chiedi a meteo di casa quanti gradi ci sono"** (e simili): legge fuori, salotto, camera e umidità esterna, dal Worker.
+- Routine consigliata nell'app Alexa: *Quando dici* "mostrami il meteo di casa" → azione *Personalizzata* "apri meteo di casa".
+- Opzioni della pagina `camera`: `?stanza=salotto` (riquadro destro = sensore del gateway; niente valori DEMO), `?night=0` (mai modalità notte), `?alexa=1` (carica la libreria `alexa-html.js` e chiama `Alexa.create`).
+- Creazione: developer.amazon.com → Alexa Developer Console → *Create skill*: nome "Meteo di casa", lingua Italiano, modello *Custom*, hosting *Alexa-hosted (Node.js)*, *Start from scratch*. Poi: *Build → Interaction Model → JSON Editor* (incollare `interaction-model.json`, *Save*, *Build*); *Build → Interfaces → Alexa Web API for Games* attivo (*Save*, *Build*); *Code → lambda/index.js* (incollare `alexa-skill/index.js`, *Save*, *Deploy*); *Test → Development*.
+
+---
+
 ## Idee per il futuro
 
 - Cercare una fonte gratuita con previsioni a 15-30 minuti più affidabile di quelle provate.
