@@ -163,7 +163,7 @@
     </section>
 
     <section class="tile" id="tIn">
-      <div class="label">Camera<span class="badge" id="inDemo" hidden>DEMO</span></div>
+      <div class="label"><span id="inLabel">Camera</span><span class="badge" id="inDemo" hidden>DEMO</span></div>
       <div class="temp-row">
         <div class="val num" id="inTemp">—<span class="u">°</span></div>
       </div>
@@ -193,7 +193,7 @@
    ===================================================================== */
 // Versione della pagina: cambiarla a ogni modifica pubblicata, così il Pixel
 // si accorge della novità e si ricarica da solo (vedi checkForUpdate).
-const APP_VERSION = '2026-11-30.1';
+const APP_VERSION = '2026-11-30.2';
 
 const CONFIG = {
   WORKER_URL: 'https://meteo-ponte.andrea-marchionni11.workers.dev',  // stesso ponte del salotto
@@ -233,6 +233,11 @@ const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const DEMO = params.get('demo');            // ?demo=1 : anche i dati esterni sono finti
 const isDemo = !!DEMO && DEMO !== 'off';
+// ?stanza=salotto : il riquadro di destra mostra il salotto (sensore del gateway) invece della camera.
+// Usato dalla skill Alexa "meteo di casa" sull'Echo Show in cucina, con ?night=0 (niente modalità notte).
+const STANZA = params.get('stanza') === 'salotto' ? 'salotto' : 'camera';
+// ?alexa=1 : la pagina è aperta dalla skill Alexa (carica la libreria di Alexa, vedi in fondo)
+const IN_ALEXA = params.get('alexa') === '1';
 const pad = (n) => String(n).padStart(2, '0');
 const hhmm = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
@@ -406,10 +411,12 @@ function renderStation() {
    INVENTATI che oscillano lentamente, con l'etichetta DEMO.
    ===================================================================== */
 function readIndoor() {
-  const d = station, t = d ? parseUtc(d.room_observation_time_utc) : null;
-  if (!isDemo && t && (Date.now() - t) / 60e3 <= CONFIG.STALE_MIN && num(d.room_temperature) !== null) {
-    return { temp: num(d.room_temperature), rh: num(d.room_rh), demo: false };
+  const pre = STANZA === 'salotto' ? 'indoor' : 'room';   // campi del Worker: indoor_* (salotto) o room_* (camera)
+  const d = station, t = d ? parseUtc(d[pre + '_observation_time_utc']) : null;
+  if (!isDemo && t && (Date.now() - t) / 60e3 <= CONFIG.STALE_MIN && num(d[pre + '_temperature']) !== null) {
+    return { temp: num(d[pre + '_temperature']), rh: num(d[pre + '_rh']), demo: false };
   }
+  if (STANZA === 'salotto' && !isDemo) return null;   // valori finti solo per la camera
   if (CONFIG.INDOOR_DEMO || isDemo) {
     const ph = Date.now() / (6 * 3600e3) * 2 * Math.PI;        // ciclo di 6 ore
     return { temp: 20.4 + 0.6 * Math.sin(ph), rh: 52 + 5 * Math.sin(ph * 0.7 + 1), demo: true };
@@ -732,6 +739,15 @@ if (window.visualViewport) visualViewport.addEventListener('resize', fitViewport
 new MutationObserver(fitSoon).observe($('app'), { childList: true, subtree: true, characterData: true });
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(fitSoon);
 
+if (STANZA === 'salotto') $('inLabel').textContent = 'Salotto';
+// Dentro la skill Alexa: carico la libreria delle "web app" di Alexa e mi presento.
+// Fuori da Alexa non succede nulla.
+if (IN_ALEXA) {
+  const sc = document.createElement('script');
+  sc.src = 'https://cdn.html.games.alexa.a2z.com/alexa-html/latest/alexa-html.js';
+  sc.onload = () => { try { Alexa.create({ version: '1.1' }).then(({ alexa }) => { window.alexaClient = alexa; }).catch(() => {}); } catch {} };
+  document.head.appendChild(sc);
+}
 tickClock(); setInterval(tickClock, 1000);
 renderSun(); applyNight(); renderIndoor(); renderDog();
 loadStation(); loadForecast();
