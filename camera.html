@@ -193,7 +193,7 @@
    ===================================================================== */
 // Versione della pagina: cambiarla a ogni modifica pubblicata, così il Pixel
 // si accorge della novità e si ricarica da solo (vedi checkForUpdate).
-const APP_VERSION = '2026-11-28.2';
+const APP_VERSION = '2026-11-30.1';
 
 const CONFIG = {
   WORKER_URL: 'https://meteo-ponte.andrea-marchionni11.workers.dev',  // stesso ponte del salotto
@@ -604,6 +604,17 @@ function applyNight() {
     fitSoon();
   }
 }
+/* Schermo intero al primo tocco: nasconde la barra del browser (es. Silk sull'Echo Show).
+   I browser lo permettono solo dopo un tocco. Sul Pixel l'app installata è già a schermo
+   intero, quindi lì non fa nulla. */
+document.addEventListener('pointerdown', () => {
+  const el = document.documentElement;
+  if (document.fullscreenElement || document.webkitFullscreenElement) return;
+  if (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches) return;
+  const go = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!go) return;
+  try { const r = go.call(el, { navigationUI: 'hide' }); if (r && r.catch) r.catch(() => {}); } catch {}
+});
 // Di notte un tocco mostra la vista di giorno per qualche secondo
 document.addEventListener('pointerdown', () => {
   if (document.body.classList.contains('night')) {
