@@ -152,6 +152,7 @@ Aggiungere all'indirizzo: `?demo=1` (dati di esempio), `?demo=stale` (dato vecch
 
 ## Problemi già risolti (da non reintrodurre)
 
+- **Mail "KV operations are nearing the daily cap" (13/12/2026):** il piano gratuito KV consente 1.000 scritture al giorno e il Worker ne faceva 2 a ogni aggiornamento (una per "prenotare" la chiamata alle API, una per salvare il risultato) → fino a 576 al giorno, oltre il 50%. Ora la prenotazione resta nella memoria della singola copia e la KV viene scritta una sola volta per aggiornamento: al massimo 288 scritture al giorno (~29%). Le letture (una per richiesta delle pagine) sono ~1-2% del limite. Non aggiungere altre `METEO_KV.put` nel percorso di ogni richiesta.
 - **Cache del Worker su `*.workers.dev`** (risolto del tutto il 26/11/2026 con la memoria condivisa KV `METEO_KV`, perché Cloudflare può far girare più copie del Worker, ognuna con la sua memoria): `caches.default` lì non funziona, quindi ogni richiesta arrivava a MeteoNetwork e si superava il limite (5 richieste/minuto, max 1 al secondo). Ora il Worker tiene la risposta in memoria per 5 minuti e non chiama MeteoNetwork più di una volta al minuto; in caso di errore restituisce l'ultimo dato valido.
 - **Spazio vuoto in basso a sinistra:** con l'avviso arancione nascosto, i riquadri finivano in una riga ad altezza automatica. Ora `.left` è una colonna flex e `.tiles` ha `flex: 1`.
 - **Storico pioggia mescolato tra stazioni:** ora la chiave dipende dalla stazione.

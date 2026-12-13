@@ -18,6 +18,9 @@
  * CONDIVISA (Workers KV, legame METEO_KV): tutte le copie la vedono, quindi le API vengono
  * chiamate al massimo una volta ogni CACHE_SECONDS. Senza KV il Worker funziona lo stesso,
  * con la sola memoria della singola copia (come prima).
+ * Consumo KV (piano gratuito: 100.000 letture e 1.000 scritture al giorno): una lettura per
+ * ogni richiesta delle pagine e UNA sola scrittura per aggiornamento, cioè al massimo
+ * 288 scritture al giorno (una ogni 5 minuti).
  *
  * Impostazioni del Worker (Settings → Variables and Secrets):
  *   MNW_TOKEN        (Secret)  token MeteoNetwork
@@ -68,7 +71,12 @@ export default {
     }
     state = state || {};
     state.callAt = now;
-    await saveState(env, ctx, state);   // segno subito la chiamata, così le altre copie aspettano
+    // Segno la chiamata solo nella memoria di questa copia, NON nella KV: il piano gratuito
+    // permette 1.000 scritture KV al giorno, e due scritture ogni 5 minuti (576/giorno) facevano
+    // arrivare le mail "KV operations are nearing the daily cap". Con una sola scrittura per
+    // aggiornamento si sta sotto le 300 al giorno. (Il segnale in KV serviva poco comunque:
+    // la KV impiega fino a un minuto a propagarsi tra le copie.)
+    memo = { ...state };
 
     // 3) chiamo le due fonti insieme
     const [mnw, eco] = await Promise.all([getMeteoNetwork(env), getEcowitt(env)]);
@@ -89,7 +97,7 @@ export default {
     data.errors = [mnw.error, eco.error].filter(Boolean);
     state.body = JSON.stringify({ ok: true, fetched_at: new Date(now).toISOString(), data });
     state.at = now;
-    await saveState(env, ctx, state);
+    await saveState(env, ctx, state);   // l'unica scrittura KV di ogni aggiornamento
     return ok(state.body, cors);
   },
 };
